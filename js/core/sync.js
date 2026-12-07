@@ -1,9 +1,10 @@
-// Gönderim sırası. Her kayıt önce yerele (dirty: true) yazılır, sonra sırayla GitHub'a gönderilir.
+// Gönderim sırası. Her kayıt önce yerele (dirty: true) yazılır, sonra sırayla buluta (Supabase) gönderilir.
+// Aynı kaydı iki cihaz yazarsa son yazılan geçerli olur.
 // Yerel kayıt: file:<yol> → { data, sha, dirty, rev, updatedAt }
 
 const KEY = (path) => `file:${path}`;
 
-export function createSync({ store, github, debounceMs = 3000, now = () => new Date() }) {
+export function createSync({ store, remote, debounceMs = 3000, now = () => new Date() }) {
   const dirty = new Set();
   const listeners = new Set();
   let state = 'saved';
@@ -64,16 +65,7 @@ export function createSync({ store, github, debounceMs = 3000, now = () => new D
       return;
     }
     const sentRev = rec.rev;
-    const message = `kayıt: ${path}`;
-    let sha = rec.sha ?? (await github.getFileSha(path));
-    let result;
-    try {
-      result = await github.putJSON(path, rec.data, sha, message);
-    } catch (e) {
-      if (e.kind !== 'conflict') throw e;
-      sha = await github.getFileSha(path);
-      result = await github.putJSON(path, rec.data, sha, message);
-    }
+    const result = await remote.write(path, rec.data);
     await locked(async () => {
       const cur = await store.get(KEY(path));
       cur.sha = result.sha;

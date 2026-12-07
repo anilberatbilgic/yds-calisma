@@ -1,7 +1,9 @@
-// Açılış: giriş kontrolü → depo çekimi → yönlendirme.
-import { OWNER, DATA_REPO, BRANCH, ENCRYPTED_TOKEN } from './config.js';
+// Açılış: giriş kontrolü → buluttan çekim → yönlendirme.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { createStore, idbBackend } from './core/store.js';
-import { createGitHub } from './core/github.js';
+import { createAuth } from './core/auth.js';
+import { createBulut } from './core/bulut.js';
+import { migrateLegacy } from './core/migrate.js';
 import { createSync } from './core/sync.js';
 import { pullAll, loadContent, loadAttempts } from './core/repo.js';
 import { todayISO } from './core/dates.js';
@@ -15,12 +17,18 @@ const main = document.getElementById('main');
 const statusEl = document.getElementById('durum');
 const nav = document.getElementById('alt-menu');
 const store = createStore(idbBackend(DEV ? 'yds-calisma-dev' : 'yds-calisma'));
+// Yerel denemede (tools/dev-server.mjs) Supabase taklidi aynı sunucuda /sb altında çalışır.
+const API = DEV ? `${location.origin}/sb` : SUPABASE_URL;
+const net = (...a) => fetch(...a);
+const auth = createAuth({ url: API, key: SUPABASE_KEY, fetch: net, store });
 
 if (!DEV || new URLSearchParams(location.search).has('sw')) watchForUpdates(document.getElementById('guncelleme'));
 
 const app = {
   store,
   main,
+  auth,
+  remote: null,
   sync: null,
   content: null,
   attempts: { alistirma: {}, deneme: {} },
@@ -33,7 +41,7 @@ const app = {
     await app.sync.save(path, data);
   },
   async refresh() {
-    const r = await pullAll({ github: app.github, store });
+    const r = await pullAll({ remote: app.remote, store });
     app.warnings = r.warnings;
     if (r.error === 'auth') app.sync.reportAuthError();
     app.content = await loadContent(store);
@@ -84,27 +92,24 @@ route('/deneme/:id', guarded('deneme'));
 route('/hatalar', guarded('hatalar'));
 route('/sozluk', guarded('sozluk'));
 
+// Yalnızca oturum silinir; telefonda bekleyen (gönderilmemiş) sonuçlar yerinde kalır.
 async function relogin() {
   app.sync?.stop();
-  await store.del('token');
+  await auth.signOut();
   location.reload();
 }
 
 async function boot() {
-  const token = await store.get('token');
-  if (!token) {
+  await migrateLegacy(store);
+  if (!(await auth.hasSession())) {
     nav.hidden = true;
-    showLogin(main, { encrypted: ENCRYPTED_TOKEN, dev: DEV, onToken: async (t) => { await store.set('token', t); boot(); } });
+    showLogin(main, { onSubmit: (email, password) => auth.signIn(email, password), onDone: boot });
     return;
   }
   nav.hidden = false;
   mount(main, h('p', { class: 'soluk yukleniyor' }, 'Yükleniyor…'));
-  app.github = createGitHub({
-    owner: OWNER, repo: DATA_REPO, branch: BRANCH, token,
-    fetch: (...a) => fetch(...a),
-    ...(DEV ? { apiBase: '/api' } : {}),
-  });
-  app.sync = createSync({ store, github: app.github });
+  app.remote = createBulut({ url: API, key: SUPABASE_KEY, fetch: net, auth });
+  app.sync = createSync({ store, remote: app.remote });
   app.sync.onStatus((s) => renderStatus(statusEl, s, { onRelogin: relogin }));
   await app.sync.start();
   renderStatus(statusEl, app.sync.status(), { onRelogin: relogin });

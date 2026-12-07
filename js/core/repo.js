@@ -1,31 +1,37 @@
-// Açılışta (ve uygulama öne geldiğinde) gizli depodan içerik ve sonuçları çeker.
+// Açılışta (ve uygulama öne geldiğinde) buluttan (Supabase) içerik ve sonuçları çeker.
 import { validateFile, validateLinks } from './validate.js';
 import { mondayOf } from './dates.js';
 
 const KEY = (path) => `file:${path}`;
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
-export async function pullAll({ github, store }) {
+export async function pullAll({ remote, store }) {
   const warnings = [];
-  // Çekim sürerken biten bir gönderim, eski depo kopyasıyla ezilmesin: başlangıçtaki yerel durumu not al.
+  // Çekim sürerken biten bir gönderim, eski bulut kopyasıyla ezilmesin: başlangıçtaki yerel durumu not al.
   const before = {};
   for (const key of await store.keys('file:sonuclar/')) {
     const rec = await store.get(key);
     before[key] = `${rec?.sha}|${rec?.rev}|${rec?.dirty}`;
   }
   const changedLocally = (key, rec) => key in before && before[key] !== `${rec?.sha}|${rec?.rev}|${rec?.dirty}`;
-  let tree;
-  try {
-    tree = await github.getTree();
-  } catch (e) {
+  const failed = (e) => {
     warnings.push(e.kind === 'auth'
-      ? 'Bağlantı izni geçersiz, Anıl\'a haber ver.'
-      : 'Depoya ulaşılamadı; telefondaki son veriler gösteriliyor.');
+      ? 'Oturum kapandı; tekrar giriş yap.'
+      : 'Sunucuya ulaşılamadı; telefondaki son veriler gösteriliyor.');
     return { warnings, error: e.kind || 'other' };
+  };
+
+  let list;
+  try {
+    list = await remote.list();
+  } catch (e) {
+    return failed(e);
   }
 
   const remoteContent = new Set();
-  for (const { path, sha } of tree) {
+  const need = [];
+  const shaOf = {};
+  for (const { path, sha } of list) {
     if (!path.endsWith('.json')) continue;
     const isContent = path.startsWith('icerik/');
     const isResult = path.startsWith('sonuclar/');
@@ -34,19 +40,24 @@ export async function pullAll({ github, store }) {
     const local = await store.get(KEY(path));
     if (local && local.sha === sha) continue;
     if (isResult && local && (local.dirty || changedLocally(KEY(path), local))) continue;
+    need.push(path);
+    shaOf[path] = sha;
+  }
 
-    let data;
+  let rows = {};
+  if (need.length) {
     try {
-      data = await github.getBlobJSON(sha);
+      rows = await remote.readMany(need);
     } catch (e) {
-      if (e && e.kind) {
-        warnings.push('Depodan dosya alınamadı; telefondaki son veriler gösteriliyor.');
-        return { warnings, error: e.kind };
-      }
-      warnings.push(`${path}: JSON okunamadı`);
-      continue;
+      return failed(e);
     }
-    if (isContent) {
+  }
+
+  for (const path of need) {
+    const data = rows[path];
+    if (data === undefined) continue; // listeyle okuma arasında silinmiş
+    const isResult = path.startsWith('sonuclar/');
+    if (!isResult) {
       const errs = validateFile(path, data);
       if (errs.length) {
         warnings.push(...errs.map((m) => `${path}: ${m}`));
@@ -55,10 +66,10 @@ export async function pullAll({ github, store }) {
     }
     const again = await store.get(KEY(path));
     if (isResult && again && (again.dirty || changedLocally(KEY(path), again))) continue;
-    await store.set(KEY(path), { data, sha, dirty: false, rev: again?.rev ?? 0, updatedAt: new Date().toISOString() });
+    await store.set(KEY(path), { data, sha: shaOf[path], dirty: false, rev: again?.rev ?? 0, updatedAt: new Date().toISOString() });
   }
 
-  // Depodan kaldırılan içerik dosyaları telefondan da kalkar (sonuçlara dokunulmaz).
+  // Buluttan kaldırılan içerik telefondan da kalkar (sonuçlara dokunulmaz).
   for (const key of await store.keys('file:icerik/')) {
     if (!remoteContent.has(key.slice(5))) await store.del(key);
   }

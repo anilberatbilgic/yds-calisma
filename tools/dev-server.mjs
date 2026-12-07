@@ -1,7 +1,9 @@
-// Yerel deneme sunucusu: statik dosyalar + bellekte GitHub API taklidi.
+// Yerel deneme sunucusu: statik dosyalar + /sb altında bellekte Supabase taklidi.
 // Kullanım: node tools/dev-server.mjs [port] [veri klasörü] → http://localhost:<port>/?dev=1
 // Veri klasörü verilmezse tests/fixtures kullanılır (içinde icerik/ olmalı).
-// Çevrimdışı taklidi: /__offline/on ve /__offline/off
+// Giriş: herhangi bir e-posta (yönetici için yonetici@dev), şifre "dev".
+// Taklitler: /__offline/on|off (bağlantı kopar), /__stall/on|off (yanıt gelmez),
+//            /__expire (sonraki istekte erişim anahtarı geçersiz sayılır), /__files (bulut içeriğinin dökümü).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,58 +11,95 @@ import crypto from 'node:crypto';
 
 const PORT = Number(process.argv[2] || 8080);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const FIXTURES = process.argv[3] ? path.resolve(process.argv[3]) : path.join(ROOT, 'tests/fixtures');
+const DATA = process.argv[3] ? path.resolve(process.argv[3]) : path.join(ROOT, 'tests/fixtures');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 
-const files = new Map(); // yol → { text, sha }
-const shaOf = (t) => crypto.createHash('sha1').update(t).digest('hex');
-function put(p, text) { files.set(p, { text, sha: shaOf(text) }); }
+const md5 = (v) => crypto.createHash('md5').update(JSON.stringify(v)).digest('hex');
+const icerik = new Map(); // yol → veri
+const sonuc = new Map(); // `${kullanici}|${yol}` → veri
+const PROFIL = { 'U-OGR': 'ogrenci', 'U-YON': 'yonetici' };
 (function load(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) load(p);
-    else put(path.relative(FIXTURES, p).split(path.sep).join('/'), fs.readFileSync(p, 'utf8'));
+    else if (e.name.endsWith('.json')) {
+      const rel = path.relative(DATA, p).split(path.sep).join('/');
+      if (rel.startsWith('icerik/')) icerik.set(rel, JSON.parse(fs.readFileSync(p, 'utf8')));
+    }
   }
-})(FIXTURES);
+})(path.join(DATA, 'icerik'));
 
 let offline = false;
-let stall = false; // API istekleri hiç yanıt almaz (yavaş/asılı ağ taklidi)
+let stall = false;
+let tokenSeq = 0;
+const tokens = new Map(); // erişim anahtarı → kullanıcı
+const refresh = new Map(); // yenileme anahtarı → kullanıcı
+let expireNext = false;
+
 const send = (res, status, body) => {
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(body));
 };
+const readBody = (req) => new Promise((resolve) => {
+  let b = '';
+  req.on('data', (c) => { b += c; });
+  req.on('end', () => resolve(b ? JSON.parse(b) : null));
+});
+function issue(user) {
+  const n = ++tokenSeq;
+  tokens.set(`A${n}`, user);
+  refresh.set(`R${n}`, user);
+  return { access_token: `A${n}`, refresh_token: `R${n}`, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user } };
+}
+const inList = (q) => {
+  const m = q.get('yol')?.match(/^in\.\((.*)\)$/);
+  return m ? m[1].split(',').map((s) => s.replace(/^"|"$/g, '')) : null;
+};
 
-function api(req, res, url) {
+async function sb(req, res, url) {
   if (offline) return req.socket.destroy();
   if (stall) return;
-  const m = url.pathname.match(/^\/api\/repos\/[^/]+\/[^/]+\/(git\/trees\/[^/]+|git\/blobs\/([0-9a-f]+)|contents\/(.+))$/);
-  if (!m) return send(res, 404, {});
-  if (m[1].startsWith('git/trees/')) {
-    return send(res, 200, { tree: [...files].map(([p, f]) => ({ path: p, type: 'blob', sha: f.sha })) });
+  const p = url.pathname.slice(3); // "/sb" sonrası
+  const q = url.searchParams;
+  if (p === '/auth/v1/token') {
+    const body = await readBody(req);
+    if (q.get('grant_type') === 'password') {
+      if (body.password !== 'dev') return send(res, 400, { error_code: 'invalid_credentials' });
+      return send(res, 200, issue(body.email === 'yonetici@dev' ? 'U-YON' : 'U-OGR'));
+    }
+    const user = refresh.get(body.refresh_token);
+    if (!user) return send(res, 400, { error_code: 'refresh_token_not_found' });
+    refresh.delete(body.refresh_token);
+    return send(res, 200, issue(user));
   }
-  if (m[2]) {
-    const f = [...files.values()].find((x) => x.sha === m[2]);
-    return f ? send(res, 200, { content: Buffer.from(f.text).toString('base64'), encoding: 'base64' }) : send(res, 404, {});
+  const user = tokens.get((req.headers.authorization || '').replace(/^Bearer /, ''));
+  if (!user || expireNext) {
+    expireNext = false;
+    return send(res, 401, { message: 'JWT expired' });
   }
-  const p = decodeURIComponent(m[3]);
-  if (req.method === 'GET') {
-    const f = files.get(p);
-    return f ? send(res, 200, { sha: f.sha }) : send(res, 404, {});
+  if (p === '/rest/v1/profil') {
+    const id = q.get('id')?.replace(/^eq\./, '');
+    return send(res, 200, id === user && PROFIL[user] ? [{ rol: PROFIL[user] }] : []);
   }
-  if (req.method === 'PUT') {
-    let body = '';
-    req.on('data', (c) => { body += c; });
-    req.on('end', () => {
-      const { content, sha } = JSON.parse(body);
-      const cur = files.get(p);
-      if ((cur && cur.sha !== sha) || (!cur && sha)) return send(res, 409, {});
-      put(p, Buffer.from(content, 'base64').toString('utf8'));
-      console.log('PUT', p);
-      send(res, 200, { content: { sha: files.get(p).sha } });
-    });
-    return;
+  if (p === '/rest/v1/icerik') {
+    const want = inList(q);
+    const rows = [...icerik].filter(([yol]) => !want || want.includes(yol));
+    return send(res, 200, rows.map(([yol, veri]) => (q.get('select').includes('veri') ? { yol, veri } : { yol, surum: md5(veri) })));
   }
-  send(res, 405, {});
+  if (p === '/rest/v1/sonuc') {
+    if (req.method === 'POST') {
+      const [row] = await readBody(req);
+      if (row.kullanici !== user) return send(res, 403, {});
+      sonuc.set(`${user}|${row.yol}`, row.veri);
+      console.log('YAZ', row.yol);
+      return send(res, 201, [{ surum: md5(row.veri) }]);
+    }
+    const want = inList(q);
+    const rows = [...sonuc].map(([k, veri]) => ({ k: k.split('|'), veri }))
+      .filter(({ k }) => k[0] === user && (!want || want.includes(k[1])));
+    return send(res, 200, rows.map(({ k, veri }) => (q.get('select').includes('veri') ? { yol: k[1], veri } : { yol: k[1], surum: md5(veri) })));
+  }
+  send(res, 404, {});
 }
 
 http.createServer((req, res) => {
@@ -69,8 +108,11 @@ http.createServer((req, res) => {
   if (url.pathname === '/__offline/off') { offline = false; return send(res, 200, { offline }); }
   if (url.pathname === '/__stall/on') { stall = true; return send(res, 200, { stall }); }
   if (url.pathname === '/__stall/off') { stall = false; return send(res, 200, { stall }); }
-  if (url.pathname === '/__files') return send(res, 200, Object.fromEntries([...files].map(([p, f]) => [p, JSON.parse(f.text)])));
-  if (url.pathname.startsWith('/api/')) return api(req, res, url);
+  if (url.pathname === '/__expire') { expireNext = true; return send(res, 200, { expireNext }); }
+  if (url.pathname === '/__files') {
+    return send(res, 200, { icerik: Object.fromEntries(icerik), sonuc: Object.fromEntries(sonuc) });
+  }
+  if (url.pathname.startsWith('/sb/')) return sb(req, res, url);
   let p = path.join(ROOT, decodeURIComponent(url.pathname));
   if (!p.startsWith(ROOT)) return send(res, 403, {});
   if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, 'index.html');

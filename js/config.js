@@ -1,6 +1,5 @@
-// Uygulama ayarları. ENCRYPTED_TOKEN, tools/encrypt-token.mjs çıktısıyla değiştirilir.
-export const OWNER = 'anilberatbilgic';
-export const DATA_REPO = 'yds-calisma-veri';
-export const BRANCH = 'main';
-export const APP_VERSION = '1.0.3';
-export const ENCRYPTED_TOKEN = {"v":1,"iter":600000,"salt":"3jthPVPs4hfh2XfBIJwZiA==","iv":"73RD5fCmZ1zJMj1a","ct":"u8Hp3sVuAz5niZFsSObxH09DXDq+QGRWUIHej2ewF7yKMAM60cfLjbxOoA11WqKYbh06zPMWYoKcpGIcz10YRub1+CBqj6fFNy8pz5EHUfFpCNpalu0YSUFFLO2M06GRvGlUDbmvxJh+3gmoSw=="};
+// Supabase bağlantısı. Bu anahtar herkese açık olmak üzere tasarlanmış "publishable" anahtardır:
+// giriş yapmadan hiçbir veriye ulaşmaz; kim neyi okur/yazar kuralları veritabanındadır.
+export const SUPABASE_URL = 'https://jrllqbqqqksfmfcyzmhd.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_wfrouLhN_o0_kG7r8EV5Vw_tnGFYnba';
+export const APP_VERSION = '1.1.0';
