@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1420">
+  <meta name="theme-color" content="#3b6ef5">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="YDS Çalışma">
@@ -13,26 +13,22 @@
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./css/app.css">
   <script>
-    // Sayfa çizilmeden önce kayıtlı temayı uygula (yanıp sönme olmasın).
-    try { var t = localStorage.getItem('yds-tema'); if (t === 'acik' || t === 'koyu') document.documentElement.dataset.tema = t; } catch (e) {}
+    // Sayfa çizilmeden önce kayıtlı temayı uygula (yanıp sönme olmasın). Telefonun ayarına bakılmaz; seçim yoksa açık.
+    (function () { var t = null; try { t = localStorage.getItem('yds-tema'); } catch (e) {} document.documentElement.dataset.tema = t === 'koyu' ? 'koyu' : 'acik'; if (t === 'koyu') document.querySelector('meta[name="theme-color"]').content = '#0d121c'; })();
   </script>
 </head>
 <body>
   <header class="ust">
-    <span class="logo"><img src="./icons/icon-192.png" alt="">YDS Çalışma</span>
-    <span class="ust-sag">
-      <span id="durum" class="durum" aria-live="polite"></span>
-      <button id="tema" class="tema-dugme" type="button" aria-label="Tema değiştir"></button>
-    </span>
+    <span class="logo"><img src="./icons/icon-192.png" alt=""><span id="baslik">YDS Çalışma</span></span>
+    <span id="durum" class="durum" aria-live="polite"></span>
   </header>
-  <div id="guncelleme" class="guncelleme" hidden></div>
   <main id="main"></main>
   <nav id="alt-menu" class="alt-menu" hidden>
-    <a href="#/takvim" data-bolum="takvim">Takvim</a>
-    <a href="#/alistirmalar" data-bolum="alistirmalar">Alıştırmalar</a>
-    <a href="#/denemeler" data-bolum="denemeler">Denemeler</a>
-    <a href="#/hatalar" data-bolum="hatalar">Hatalar</a>
-    <a href="#/sozluk" data-bolum="sozluk">Sözlük</a>
+    <a href="#/bugun" data-bolum="bugun"><span class="simge" data-simge="bugun"></span>Bugün</a>
+    <a href="#/takvim" data-bolum="takvim"><span class="simge" data-simge="takvim"></span>Takvim</a>
+    <a href="#/calis" data-bolum="calis"><span class="simge" data-simge="calis"></span>Çalış</a>
+    <a href="#/ilerleme" data-bolum="ilerleme"><span class="simge" data-simge="ilerleme"></span>İlerleme</a>
+    <a href="#/sozluk" data-bolum="sozluk"><span class="simge" data-simge="sozluk"></span>Sözlük</a>
   </nav>
   <script type="module" src="./js/main.js"></script>
 </body>

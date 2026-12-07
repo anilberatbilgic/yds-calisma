@@ -1,9 +1,9 @@
 // Açılış: giriş kontrolü → buluttan çekim → yönlendirme.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, APP_VERSION } from './config.js';
 import { createStore, idbBackend } from './core/store.js';
 import { createAuth } from './core/auth.js';
 import { createBulut } from './core/bulut.js';
-import { migrateLegacy } from './core/migrate.js';
+import { migrateLegacy, claimDevice } from './core/migrate.js';
 import { createSync } from './core/sync.js';
 import { pullAll, loadContent, loadAttempts } from './core/repo.js';
 import { todayISO } from './core/dates.js';
@@ -22,8 +22,6 @@ const API = DEV ? `${location.origin}/sb` : SUPABASE_URL;
 const net = (...a) => fetch(...a);
 const auth = createAuth({ url: API, key: SUPABASE_KEY, fetch: net, store });
 
-if (!DEV || new URLSearchParams(location.search).has('sw')) watchForUpdates(document.getElementById('guncelleme'));
-
 const app = {
   store,
   main,
@@ -33,6 +31,9 @@ const app = {
   content: null,
   attempts: { alistirma: {}, deneme: {} },
   warnings: [],
+  profile: null,
+  version: APP_VERSION,
+  signOut: () => relogin(),
   // Alıştırma çözülürken ya da cevap kâğıdı açıkken ekran arka planda yeniden çizilmez.
   busy: false,
   today: () => todayISO(),
@@ -59,6 +60,8 @@ function canRerender() {
 
 window.addEventListener('hashchange', () => { app.busy = false; });
 
+if (!DEV || new URLSearchParams(location.search).has('sw')) watchForUpdates({ isBusy: () => app.busy });
+
 function noContent() {
   mount(main, h('section', { class: 'kart' },
     h('h2', {}, 'İçerik henüz yok'),
@@ -77,20 +80,30 @@ function guarded(name) {
   };
 }
 
+// Alt menüde hangi sekmenin yanacağı ve üst şeritteki başlık.
+const SECTION = { gun: 'takvim', alistirma: 'calis', deneme: 'calis', hatalar: 'ilerleme', ayarlar: 'bugun' };
+const TITLE = { bugun: 'YDS Çalışma', takvim: 'Takvim', gun: 'Takvim', calis: 'Çalış', alistirma: 'Çalış', deneme: 'Deneme', ilerleme: 'İlerleme', hatalar: 'Hata defteri', sozluk: 'Sözlük', ayarlar: 'Ayarlar' };
+const titleEl = document.getElementById('baslik');
+
 function highlightNav() {
   const section = current().path.split('/')[1];
-  const map = { gun: 'takvim', alistirma: 'alistirmalar', deneme: 'denemeler' };
-  for (const a of nav.querySelectorAll('a')) a.classList.toggle('aktif', a.dataset.bolum === (map[section] || section));
+  for (const a of nav.querySelectorAll('a')) a.classList.toggle('aktif', a.dataset.bolum === (SECTION[section] || section));
+  titleEl.textContent = TITLE[section] || 'YDS Çalışma';
 }
 
+route('/bugun', guarded('bugun'));
 route('/takvim', guarded('takvim'));
 route('/gun/:tarih', guarded('gun'));
-route('/alistirmalar', guarded('alistirmalar'));
+route('/calis', guarded('calis'));
 route('/alistirma/:id', guarded('alistirma'));
-route('/denemeler', guarded('denemeler'));
 route('/deneme/:id', guarded('deneme'));
+route('/ilerleme', guarded('ilerleme'));
 route('/hatalar', guarded('hatalar'));
 route('/sozluk', guarded('sozluk'));
+route('/ayarlar', guarded('ayarlar'));
+// Eski adresler (önceki sürümden kalan yer imleri) yeni ekrana gider.
+route('/alistirmalar', () => navigate('#/calis'));
+route('/denemeler', () => navigate('#/calis'));
 
 // Yalnızca oturum silinir; telefonda bekleyen (gönderilmemiş) sonuçlar yerinde kalır.
 async function relogin() {
@@ -108,6 +121,9 @@ async function boot() {
   }
   nav.hidden = false;
   mount(main, h('p', { class: 'soluk yukleniyor' }, 'Yükleniyor…'));
+  await claimDevice(store, await auth.userId());
+  app.profile = await auth.profile();
+  auth.completeProfile().then(async (ok) => { if (ok) app.profile = await auth.profile(); });
   app.remote = createBulut({ url: API, key: SUPABASE_KEY, fetch: net, auth });
   app.sync = createSync({ store, remote: app.remote });
   app.sync.onStatus((s) => renderStatus(statusEl, s, { onRelogin: relogin }));

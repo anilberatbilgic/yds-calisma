@@ -118,3 +118,11 @@ export function dayOf(content, iso) {
   const week = content.haftalar[mondayOf(iso)];
   return week?.gunler.find((g) => g.tarih === iso) ?? null;
 }
+
+// Günlerin sonuçları: { 'YYYY-MM-DD': { tamamlanan, not, guncellendi } }
+export async function loadDayResults(store) {
+  const out = {};
+  const prefix = 'file:sonuclar/gunler/';
+  for (const key of await store.keys(prefix)) out[key.slice(prefix.length, -5)] = (await store.get(key)).data;
+  return out;
+}

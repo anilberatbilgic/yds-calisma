@@ -68,7 +68,7 @@ export async function errorBookScreen(app, _params, query) {
 
   const learnedCount = book.kayitlar.filter((e) => e.ogrendim).length;
   mount(app.main,
-    h('h1', {}, 'Hata defteri'),
+    h('a', { class: 'geri', href: '#/ilerleme' }, '← İlerleme'),
     h('div', { class: 'satir suzgec' },
       h('a', { class: `etiket ${filter ? '' : 'vurgu'}`, href: qs({ tip: '' }) }, 'Tümü'),
       ...tips.map((t) => {

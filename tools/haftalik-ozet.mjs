@@ -7,14 +7,13 @@ import { pathToFileURL } from 'node:url';
 import { addDays, mondayOf, todayISO } from '../js/core/dates.js';
 import { isTaskDone } from '../js/core/progress.js';
 import { EXERCISE_TYPES } from '../js/core/validate.js';
+import { localDay as dayOf, typeStats } from '../js/core/stats.js';
 
 // Bir tip zayıf sayılır: en az bu kadar soru çözülmüşse ve doğruluk eşiğin altındaysa ya da hedef süre aşılıyorsa.
 const MIN_SORU = 4;
 const DOGRULUK_ESIGI = 0.75;
 const SURE_PAYI = 1.15;
 
-const dayOf = (isoTime) => todayISO(new Date(isoTime));
-const round1 = (x) => Math.round(x * 10) / 10;
 
 export function summarize(files, { hafta }) {
   const pazar = addDays(hafta, 6);
@@ -49,32 +48,7 @@ export function summarize(files, { hafta }) {
     .sort((a, b) => a.tarih.localeCompare(b.tarih));
 
   // Soru tipi istatistikleri (son üç hafta)
-  const byType = {};
-  for (const [id, list] of Object.entries(attempts.alistirma)) {
-    const s = sets[id];
-    if (!s) continue;
-    for (const a of list) {
-      const gun = dayOf(a.bitis);
-      if (gun < pencereBas || gun > pazar) continue;
-      const t = (byType[s.tip] ||= { soru: 0, dogru: 0, sure: 0, hedef: 0 });
-      t.soru += a.sonuc.total;
-      t.dogru += a.sonuc.correct;
-      t.sure += a.toplamSn;
-      t.hedef += (s.sureSn / s.sorular.length) * a.sonuc.total;
-    }
-  }
-  const tipler = EXERCISE_TYPES.filter((x) => byType[x.id]).map((x) => {
-    const t = byType[x.id];
-    return {
-      tip: x.id,
-      ad: x.label,
-      soru: t.soru,
-      dogru: t.dogru,
-      oran: round1((t.dogru / t.soru) * 100) / 100,
-      ortSn: round1(t.sure / t.soru),
-      hedefSn: round1(t.hedef / t.soru),
-    };
-  });
+  const tipler = typeStats({ sets, attempts, from: pencereBas, to: pazar });
   const zayifTipler = tipler
     .filter((t) => t.soru >= MIN_SORU && (t.dogru / t.soru < DOGRULUK_ESIGI || t.ortSn > t.hedefSn * SURE_PAYI))
     .map((t) => t.tip);

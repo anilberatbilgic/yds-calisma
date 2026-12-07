@@ -1,41 +1,34 @@
-// Açık / koyu tema. Kayıtlı seçim yoksa telefonun ayarı izlenir.
-// Seçim bu cihaza özel bir tercih olduğu için localStorage'da tutulur.
+// Açık / koyu tema. Yalnızca kullanıcının seçimi geçerlidir; telefonun ayarına bakılmaz.
+// Seçim yoksa açık tema. Seçim bu cihaza özel olduğu için localStorage'da tutulur.
+// meta theme-color üst şeridin rengidir: iPhone durum çubuğu simgeleri hep beyaz olduğundan iki temada da koyu/marka rengi.
 
 const KEY = 'yds-tema';
+const BAR = { acik: '#3b6ef5', koyu: '#0d121c' };
 
-export function effectiveTheme(saved, systemDark) {
-  if (saved === 'acik' || saved === 'koyu') return saved;
-  return systemDark ? 'koyu' : 'acik';
-}
-
-export function toggledTheme(saved, systemDark) {
-  return effectiveTheme(saved, systemDark) === 'koyu' ? 'acik' : 'koyu';
+export function themeOf(saved) {
+  return saved === 'koyu' ? 'koyu' : 'acik';
 }
 
 function readSaved() {
   try { return localStorage.getItem(KEY); } catch { return null; }
 }
 
-function apply(theme) {
-  document.documentElement.dataset.tema = theme;
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'koyu' ? '#0f1420' : '#f6f7fb';
+export function currentTheme() {
+  return themeOf(readSaved());
 }
 
-export function initTheme(button) {
-  const media = window.matchMedia('(prefers-color-scheme: dark)');
-  const render = () => {
-    const theme = effectiveTheme(readSaved(), media.matches);
-    apply(theme);
-    if (button) {
-      button.textContent = theme === 'koyu' ? '☀' : '☾';
-      button.setAttribute('aria-label', theme === 'koyu' ? 'Açık temaya geç' : 'Koyu temaya geç');
-    }
-  };
-  render();
-  media.addEventListener?.('change', render);
-  button?.addEventListener('click', () => {
-    try { localStorage.setItem(KEY, toggledTheme(readSaved(), media.matches)); } catch { /* yalnızca bu oturum */ }
-    render();
-  });
+export function applyTheme(theme) {
+  const t = themeOf(theme);
+  document.documentElement.dataset.tema = t;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = BAR[t];
+}
+
+export function setTheme(theme) {
+  try { localStorage.setItem(KEY, themeOf(theme)); } catch { /* yalnızca bu oturum */ }
+  applyTheme(theme);
+}
+
+export function applySavedTheme() {
+  applyTheme(currentTheme());
 }

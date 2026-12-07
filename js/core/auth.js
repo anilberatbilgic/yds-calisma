@@ -1,5 +1,5 @@
 // Supabase girişi: e-posta ve şifreyle oturum açar, oturumu telefonda saklar, süresi dolmadan yeniler.
-// Oturum: store 'oturum' → { access_token, refresh_token, expires_at (sn), user_id, rol }
+// Oturum: store 'oturum' → { access_token, refresh_token, expires_at (sn), user_id, rol, email, ad }
 import { BulutError, fetchWithTimeout } from './bulut.js';
 
 const KEY = 'oturum';
@@ -42,7 +42,7 @@ export function createAuth({ url, key, fetch, store, now = () => Date.now(), tim
   return {
     async signIn(email, password) {
       const tok = await call('/auth/v1/token?grant_type=password', { body: { email, password } });
-      const rows = await call(`/rest/v1/profil?select=rol&id=eq.${encodeURIComponent(tok.user.id)}`, { method: 'GET', token: tok.access_token });
+      const rows = await call(`/rest/v1/profil?select=rol,ad&id=eq.${encodeURIComponent(tok.user.id)}`, { method: 'GET', token: tok.access_token });
       if (!rows.length) throw new BulutError(403, 'Bu hesap uygulamaya tanımlı değil');
       const session = {
         access_token: tok.access_token,
@@ -50,6 +50,8 @@ export function createAuth({ url, key, fetch, store, now = () => Date.now(), tim
         expires_at: expiresAt(tok),
         user_id: tok.user.id,
         rol: rows[0].rol,
+        email: tok.user.email ?? String(email).trim().toLowerCase(),
+        ad: rows[0].ad ?? null,
       };
       await store.set(KEY, session);
       return { userId: session.user_id, rol: session.rol };
@@ -69,6 +71,28 @@ export function createAuth({ url, key, fetch, store, now = () => Date.now(), tim
 
     async rol() {
       return (await store.get(KEY))?.rol ?? null;
+    },
+
+    async profile() {
+      const s = await store.get(KEY);
+      if (!s) return null;
+      return { userId: s.user_id, email: s.email ?? null, ad: s.ad ?? null, rol: s.rol };
+    },
+
+    // Eski sürümde açılmış oturumlarda e-posta ve ad yok: bir kez sorup oturuma yazar. Ağ yoksa sessizce vazgeçer.
+    async completeProfile() {
+      const s = await store.get(KEY);
+      if (!s || (s.email !== undefined && s.ad !== undefined)) return false;
+      try {
+        const token = await this.accessToken();
+        const user = await call('/auth/v1/user', { method: 'GET', token });
+        const rows = await call(`/rest/v1/profil?select=rol,ad&id=eq.${encodeURIComponent(s.user_id)}`, { method: 'GET', token });
+        const now = (await store.get(KEY)) || s;
+        await store.set(KEY, { ...now, email: user.email ?? null, ad: rows[0]?.ad ?? null });
+        return true;
+      } catch {
+        return false;
+      }
     },
 
     async accessToken() {

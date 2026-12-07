@@ -2,6 +2,8 @@
 import { h, mount } from './dom.js';
 import { loadResult } from '../core/repo.js';
 import { mergeDictionary, searchWords, norm } from '../core/dictionary.js';
+import { canSpeak, speak } from './speech.js';
+import { iconEl } from './icons.js';
 
 const DICT = 'sonuclar/sozluk.json';
 
@@ -26,9 +28,13 @@ export async function dictionaryScreen(app) {
       h('p', { class: 'soluk kucuk-yazi' }, `${list.length} kelime · ${all.filter((w) => w.biliyorum).length} tanesini biliyorsun`),
       ...list.map((w) => h('div', { class: `kelime ${w.biliyorum ? 'bilinen' : ''}` },
         h('div', { class: 'kelime-govde' },
-          h('div', { class: 'satir' }, h('strong', {}, w.kelime), w.kaynak === 'ben' ? h('span', { class: 'etiket' }, 'benim') : null),
+          h('div', { class: 'satir' },
+            h('strong', {}, w.kelime),
+            canSpeak() ? h('button', { type: 'button', class: 'ses-dugme', 'aria-label': `${w.kelime} sesli oku`, onclick: () => speak(w.kelime) }, iconEl('ses')) : null,
+            w.kaynak === 'ben' ? h('span', { class: 'etiket' }, 'benim') : null),
           h('div', {}, w.anlam),
-          w.ornek ? h('div', { class: 'soluk ornek' }, w.ornek) : null),
+          w.ornek ? h('div', { class: 'soluk ornek' }, w.ornek,
+            canSpeak() ? h('button', { type: 'button', class: 'ses-dugme kucuk', 'aria-label': 'Örnek cümleyi sesli oku', onclick: () => speak(w.ornek) }, iconEl('ses')) : null) : null),
         h('label', { class: 'bil' },
           h('input', { type: 'checkbox', checked: w.biliyorum, 'aria-label': `${w.kelime} biliyorum`, onchange: (e) => setKnown(w, e.target.checked) }),
           h('span', { class: 'kucuk-yazi soluk' }, 'biliyorum')))));
@@ -55,7 +61,6 @@ export async function dictionaryScreen(app) {
   h('h3', {}, 'Kelime ekle'), fKelime, fAnlam, fOrnek, h('button', { type: 'submit', class: 'ana' }, 'Ekle'), msg);
 
   mount(app.main,
-    h('h1', {}, 'Sözlük'),
     search,
     h('label', { class: 'satir soluk anahtar' },
       h('input', { type: 'checkbox', onchange: (e) => { hideKnown = e.target.checked; renderList(); } }),

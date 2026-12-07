@@ -56,3 +56,43 @@ export function formatTR(iso) {
 export function isValidISO(iso) {
   return typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso) && fromUTC(toUTC(iso)) === iso;
 }
+
+// Aylar 'YYYY-MM' biçiminde.
+export function monthOf(iso) {
+  return iso.slice(0, 7);
+}
+
+export function addMonths(ym, n) {
+  const [y, m] = ym.split('-').map(Number);
+  const k = y * 12 + (m - 1) + n;
+  return `${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, '0')}`;
+}
+
+export function monthTitleTR(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return `${MONTHS[m - 1]} ${y}`;
+}
+
+// Ayın günleri pazartesi başlayan 7'li haftalar hâlinde; ay dışındaki hücreler null.
+export function monthGrid(ym) {
+  const first = `${ym}-01`;
+  const weeks = [];
+  for (let mon = mondayOf(first); monthOf(mon) <= ym; mon = addDays(mon, 7)) {
+    weeks.push(Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(mon, i);
+      return monthOf(d) === ym ? d : null;
+    }));
+  }
+  return weeks;
+}
+
+export function clampMonth(ym, min, max) {
+  if (typeof ym !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(ym) || ym < min) return min;
+  return ym > max ? max : ym;
+}
+
+const SHORT_MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+export function shortTR(iso) {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${d} ${SHORT_MONTHS[m - 1]}`;
+}

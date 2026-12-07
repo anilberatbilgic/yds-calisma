@@ -11,29 +11,9 @@ import { fmtDuration } from './common.js';
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const typeLabel = (id) => EXERCISE_TYPES.find((t) => t.id === id)?.label || id;
 
-export function exerciseListScreen(app, _params, query) {
-  const sets = Object.values(app.content.alistirmalar).sort((a, b) => a.baslik.localeCompare(b.baslik, 'tr'));
-  const present = EXERCISE_TYPES.filter((t) => sets.some((s) => s.tip === t.id));
-  const filter = query.tip || '';
-  const shown = filter ? sets.filter((s) => s.tip === filter) : sets;
-  mount(app.main,
-    h('h1', {}, 'Alıştırmalar'),
-    h('div', { class: 'satir suzgec' },
-      h('a', { class: `etiket ${filter ? '' : 'vurgu'}`, href: '#/alistirmalar' }, 'Tümü'),
-      ...present.map((t) => h('a', { class: `etiket ${filter === t.id ? 'vurgu' : ''}`, href: `#/alistirmalar?tip=${t.id}` }, t.label))),
-    shown.length ? null : h('p', { class: 'soluk' }, 'Henüz alıştırma yok.'),
-    ...shown.map((s) => {
-      const list = app.attempts.alistirma[s.id] || [];
-      const last = list[list.length - 1];
-      return h('a', { class: 'kart liste-kart', href: `#/alistirma/${s.id}` },
-        h('div', { class: 'satir ara' }, h('strong', {}, s.baslik), last ? h('span', { class: 'etiket mono' }, `Son: ${last.sonuc.correct}/${last.sonuc.total}`) : null),
-        h('span', { class: 'soluk' }, `${typeLabel(s.tip)} · ${s.sorular.length} soru · ${Math.round(s.sureSn / 60)} dk`));
-    }));
-}
-
 export function exerciseScreen(app, { id }, query) {
   const set = app.content.alistirmalar[id];
-  const back = query.gun ? `#/gun/${query.gun}` : '#/alistirmalar';
+  const back = query.gun ? (query.gun === app.today() ? '#/bugun' : `#/gun/${query.gun}`) : '#/calis';
   if (!set) {
     mount(app.main, h('a', { class: 'geri', href: back }, '← Geri'), h('p', {}, 'Bu alıştırma bulunamadı.'));
     return;

@@ -1,6 +1,6 @@
 // Service worker: uygulama kabuğunu önbelleğe alır, yeni sürümü "Güncelleme hazır" bandıyla bekletir.
 // Kod her değiştiğinde VERSION ve js/config.js içindeki APP_VERSION birlikte artırılır.
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CACHE = `yds-${VERSION}`;
 const SHELL = [
   './',
@@ -24,10 +24,12 @@ const SHELL = [
   './js/core/repo.js',
   './js/core/richtext.js',
   './js/core/store.js',
+  './js/core/stats.js',
   './js/core/sync.js',
   './js/core/timer.js',
   './js/core/validate.js',
   './js/ui/calendar.js',
+  './js/ui/charts.js',
   './js/ui/common.js',
   './js/ui/day.js',
   './js/ui/dictionary.js',
@@ -35,7 +37,13 @@ const SHELL = [
   './js/ui/errorbook.js',
   './js/ui/exam.js',
   './js/ui/exercise.js',
+  './js/ui/study.js',
+  './js/ui/today.js',
+  './js/ui/icons.js',
   './js/ui/login.js',
+  './js/ui/progress-screen.js',
+  './js/ui/settings.js',
+  './js/ui/speech.js',
   './js/ui/router.js',
   './js/ui/status.js',
   './js/ui/theme.js',

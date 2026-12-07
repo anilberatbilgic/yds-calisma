@@ -14,7 +14,7 @@ export function navigate(hash) {
 }
 
 export function current() {
-  const raw = location.hash.replace(/^#/, '') || '/takvim';
+  const raw = location.hash.replace(/^#/, '') || '/bugun';
   const [path, qs = ''] = raw.split('?');
   return { path, query: Object.fromEntries(new URLSearchParams(qs)) };
 }
@@ -28,7 +28,7 @@ export function dispatch() {
       return r.handler(params, query);
     }
   }
-  location.hash = '#/takvim';
+  location.hash = '#/bugun';
 }
 
 export function startRouter() {

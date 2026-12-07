@@ -3,7 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f1420">
+  <meta name="theme-color" content="#3b6ef5">
+  <link rel="icon" href="./icons/icon-192.png">
+  <script>
+    // Uygulamada seçilen tema burada da geçerli; seçim yoksa açık.
+    (function () { var t = null; try { t = localStorage.getItem('yds-tema'); } catch (e) {} document.documentElement.dataset.tema = t === 'koyu' ? 'koyu' : 'acik'; if (t === 'koyu') document.querySelector('meta[name="theme-color"]').content = '#0d121c'; })();
+  </script>
   <title>YDS Çalışma · Kurulum</title>
   <link rel="stylesheet" href="./css/app.css">
   <style>

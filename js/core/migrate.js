@@ -9,3 +9,17 @@ export async function migrateLegacy(store) {
   await store.del('token');
   return true;
 }
+
+// Aynı telefonda başka bir hesapla giriş yapılırsa önceki hesabın kayıtları (içerik, sonuçlar, deneme taslakları) silinir;
+// yoksa yeni hesaba yüklenirlerdi. İlk çalışmada yalnızca sahip yazılır. true = temizlik yapıldı.
+export async function claimDevice(store, userId) {
+  const owner = await store.get('sahip');
+  if (owner === userId) return false;
+  let cleared = false;
+  if (owner !== undefined) {
+    for (const prefix of ['file:', 'taslak:']) for (const key of await store.keys(prefix)) await store.del(key);
+    cleared = true;
+  }
+  await store.set('sahip', userId);
+  return cleared;
+}

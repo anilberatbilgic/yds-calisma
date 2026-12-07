@@ -4,31 +4,15 @@ import { loadResult } from '../core/repo.js';
 import { gradeExam, correctNeeded } from '../core/grading.js';
 import { errorsFromExam, mergeErrors } from '../core/errors.js';
 import { formatClock } from '../core/timer.js';
-import { formatTR, todayISO } from '../core/dates.js';
 import { fmtDuration } from './common.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const EXAM_SEC = 150 * 60;
 const draftKey = (id) => `taslak:deneme:${id}`;
 
-export function examListScreen(app) {
-  const list = Object.values(app.content.denemeler).sort((a, b) => a.ad.localeCompare(b.ad, 'tr'));
-  mount(app.main,
-    h('h1', {}, 'Denemeler'),
-    h('p', { class: 'soluk' }, 'Denemeyi kâğıttan ya da PDF\'ten çöz, cevaplarını buradaki cevap kâğıdına işaretle.'),
-    list.length ? null : h('p', { class: 'soluk' }, 'Henüz deneme yok.'),
-    ...list.map((d) => {
-      const tries = app.attempts.deneme[d.id] || [];
-      const last = tries[tries.length - 1];
-      return h('a', { class: 'kart liste-kart', href: `#/deneme/${d.id}` },
-        h('div', { class: 'satir ara' }, h('strong', {}, d.ad), last ? h('span', { class: 'etiket mono' }, `Puan ${fmtNumber(last.sonuc.score)}`) : null),
-        h('span', { class: 'soluk' }, last ? `${tries.length} kez çözüldü · son: ${formatTR(todayISO(new Date(last.bitis)))}` : 'Henüz çözülmedi'));
-    }));
-}
-
 export async function examScreen(app, { id }, query) {
   const deneme = app.content.denemeler[id];
-  const back = query.gun ? `#/gun/${query.gun}` : '#/denemeler';
+  const back = query.gun ? (query.gun === app.today() ? '#/bugun' : `#/gun/${query.gun}`) : '#/calis';
   if (!deneme) {
     mount(app.main, h('a', { class: 'geri', href: back }, '← Geri'), h('p', {}, 'Bu deneme bulunamadı.'));
     return;

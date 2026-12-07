@@ -73,7 +73,7 @@ export async function dayScreen(app, { tarih }) {
   const prev = addDays(tarih, -1);
   const next = addDays(tarih, 1);
   mount(app.main,
-    h('a', { href: '#/takvim', class: 'geri' }, '← Takvim'),
+    h('a', { href: `#/takvim?ay=${tarih.slice(0, 7)}&gun=${tarih}`, class: 'geri' }, '← Takvim'),
     h('section', { class: 'kart gun-kart' },
       ...header,
       ...body,

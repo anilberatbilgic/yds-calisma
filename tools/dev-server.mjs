@@ -18,6 +18,8 @@ const md5 = (v) => crypto.createHash('md5').update(JSON.stringify(v)).digest('he
 const icerik = new Map(); // yol → veri
 const sonuc = new Map(); // `${kullanici}|${yol}` → veri
 const PROFIL = { 'U-OGR': 'ogrenci', 'U-YON': 'yonetici' };
+const AD = { 'U-OGR': 'Deneme', 'U-YON': 'Yönetici' };
+const EPOSTA = { 'U-OGR': 'ogr@dev', 'U-YON': 'yonetici@dev' };
 (function load(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
@@ -49,7 +51,7 @@ function issue(user) {
   const n = ++tokenSeq;
   tokens.set(`A${n}`, user);
   refresh.set(`R${n}`, user);
-  return { access_token: `A${n}`, refresh_token: `R${n}`, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user } };
+  return { access_token: `A${n}`, refresh_token: `R${n}`, expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: user, email: EPOSTA[user] } };
 }
 const inList = (q) => {
   const m = q.get('yol')?.match(/^in\.\((.*)\)$/);
@@ -79,8 +81,9 @@ async function sb(req, res, url) {
   }
   if (p === '/rest/v1/profil') {
     const id = q.get('id')?.replace(/^eq\./, '');
-    return send(res, 200, id === user && PROFIL[user] ? [{ rol: PROFIL[user] }] : []);
+    return send(res, 200, id === user && PROFIL[user] ? [{ rol: PROFIL[user], ad: AD[user] }] : []);
   }
+  if (p === '/auth/v1/user') return send(res, 200, { id: user, email: EPOSTA[user] });
   if (p === '/rest/v1/icerik') {
     const want = inList(q);
     const rows = [...icerik].filter(([yol]) => !want || want.includes(yol));
