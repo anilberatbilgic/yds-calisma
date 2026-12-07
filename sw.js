@@ -1,6 +1,6 @@
 // Service worker: uygulama kabuğunu önbelleğe alır, yeni sürümü "Güncelleme hazır" bandıyla bekletir.
 // Kod her değiştiğinde VERSION ve js/config.js içindeki APP_VERSION birlikte artırılır.
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE = `yds-${VERSION}`;
 const SHELL = [
   './',
@@ -62,8 +62,14 @@ self.addEventListener('fetch', (event) => {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     if (req.mode === 'navigate') {
-      // Önce istenen sayfa (ör. kurulum.html); yoksa uygulama kabuğu.
-      return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || fetch(req);
+      // Önbellekteki sayfa (ör. kurulum.html) → yoksa ağdan (ör. sifrele.html) → ağ yoksa uygulama kabuğu.
+      const cached = await cache.match(req, { ignoreSearch: true });
+      if (cached) return cached;
+      try {
+        return await fetch(req);
+      } catch {
+        return (await cache.match('./index.html')) || Response.error();
+      }
     }
     return (await cache.match(req, { ignoreSearch: true })) || fetch(req);
   })());
