@@ -12,11 +12,18 @@
   <link rel="icon" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./css/app.css">
+  <script>
+    // Sayfa çizilmeden önce kayıtlı temayı uygula (yanıp sönme olmasın).
+    try { var t = localStorage.getItem('yds-tema'); if (t === 'acik' || t === 'koyu') document.documentElement.dataset.tema = t; } catch (e) {}
+  </script>
 </head>
 <body>
   <header class="ust">
-    <span class="logo">YDS Çalışma</span>
-    <span id="durum" class="durum" aria-live="polite"></span>
+    <span class="logo"><img src="./icons/icon-192.png" alt="">YDS Çalışma</span>
+    <span class="ust-sag">
+      <span id="durum" class="durum" aria-live="polite"></span>
+      <button id="tema" class="tema-dugme" type="button" aria-label="Tema değiştir"></button>
+    </span>
   </header>
   <div id="guncelleme" class="guncelleme" hidden></div>
   <main id="main"></main>

@@ -1,6 +1,6 @@
 // Service worker: uygulama kabuğunu önbelleğe alır, yeni sürümü "Güncelleme hazır" bandıyla bekletir.
 // Kod her değiştiğinde VERSION ve js/config.js içindeki APP_VERSION birlikte artırılır.
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const CACHE = `yds-${VERSION}`;
 const SHELL = [
   './',
@@ -37,6 +37,7 @@ const SHELL = [
   './js/ui/login.js',
   './js/ui/router.js',
   './js/ui/status.js',
+  './js/ui/theme.js',
 ];
 
 self.addEventListener('install', (event) => {
