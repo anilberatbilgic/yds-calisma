@@ -1,0 +1,70 @@
+// Service worker: uygulama kabuğunu önbelleğe alır, yeni sürümü "Güncelleme hazır" bandıyla bekletir.
+// Kod her değiştiğinde VERSION ve js/config.js içindeki APP_VERSION birlikte artırılır.
+const VERSION = '1.0.0';
+const CACHE = `yds-${VERSION}`;
+const SHELL = [
+  './',
+  './index.html',
+  './kurulum.html',
+  './manifest.webmanifest',
+  './css/app.css',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './js/main.js',
+  './js/app.js',
+  './js/config.js',
+  './js/core/crypto.js',
+  './js/core/dates.js',
+  './js/core/dictionary.js',
+  './js/core/errors.js',
+  './js/core/github.js',
+  './js/core/grading.js',
+  './js/core/progress.js',
+  './js/core/repo.js',
+  './js/core/richtext.js',
+  './js/core/store.js',
+  './js/core/sync.js',
+  './js/core/timer.js',
+  './js/core/validate.js',
+  './js/ui/calendar.js',
+  './js/ui/common.js',
+  './js/ui/day.js',
+  './js/ui/dictionary.js',
+  './js/ui/dom.js',
+  './js/ui/errorbook.js',
+  './js/ui/exam.js',
+  './js/ui/exercise.js',
+  './js/ui/login.js',
+  './js/ui/router.js',
+  './js/ui/status.js',
+];
+
+self.addEventListener('install', (event) => {
+  // HTTP önbelleğini atla: GitHub Pages dosyaları 10 dk önbellekte tutar, eski dosya önbelleğe girmesin.
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return; // GitHub API'ye karışma
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (req.mode === 'navigate') {
+      // Önce istenen sayfa (ör. kurulum.html); yoksa uygulama kabuğu.
+      return (await cache.match(req, { ignoreSearch: true })) || (await cache.match('./index.html')) || fetch(req);
+    }
+    return (await cache.match(req, { ignoreSearch: true })) || fetch(req);
+  })());
+});

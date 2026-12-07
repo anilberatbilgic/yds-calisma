@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>YDS Çalışma · Token şifreleme</title>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <header class="ust"><span class="logo">Token şifreleme (yalnızca Anıl için)</span></header>
+  <main>
+    <form id="f" class="kart" style="display:grid;gap:10px">
+      <p class="soluk">Bu sayfa hiçbir yere bir şey göndermez. Token ve parola yalnızca bu tarayıcıda şifrelenir.</p>
+      <label>GitHub token'ı <input id="token" type="password" autocomplete="off" required></label>
+      <label>Arkadaşına vereceğin parola (en az 14 karakter) <input id="parola" type="text" autocomplete="off" required></label>
+      <button class="ana" type="submit">Şifrele</button>
+      <p id="hata" class="hata"></p>
+    </form>
+    <section id="sonuc" class="kart" hidden>
+      <p>Aşağıdaki satırı Claude'a gönder. Bu satır şifreli olduğu için paylaşılabilir; token'ı ve parolayı gönderme.</p>
+      <textarea id="cikti" readonly style="min-height:140px" class="mono"></textarea>
+      <button id="kopyala" type="button">Kopyala</button>
+    </section>
+  </main>
+  <script type="module">
+    import { encryptToken, passwordProblem } from './js/core/crypto.js';
+    const $ = (id) => document.getElementById(id);
+    $('f').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('hata').textContent = '';
+      const token = $('token').value.trim();
+      const parola = $('parola').value;
+      const problem = passwordProblem(parola);
+      if (problem) { $('hata').textContent = problem; return; }
+      const blob = await encryptToken(token, parola);
+      $('cikti').value = `export const ENCRYPTED_TOKEN = ${JSON.stringify(blob)};`;
+      $('token').value = '';
+      $('sonuc').hidden = false;
+    });
+    $('kopyala').addEventListener('click', () => navigator.clipboard.writeText($('cikti').value));
+  </script>
+</body>
+</html>

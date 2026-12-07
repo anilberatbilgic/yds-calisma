@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1420">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="YDS Çalışma">
+  <title>YDS Çalışma</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <header class="ust">
+    <span class="logo">YDS Çalışma</span>
+    <span id="durum" class="durum" aria-live="polite"></span>
+  </header>
+  <div id="guncelleme" class="guncelleme" hidden></div>
+  <main id="main"></main>
+  <nav id="alt-menu" class="alt-menu" hidden>
+    <a href="#/takvim" data-bolum="takvim">Takvim</a>
+    <a href="#/alistirmalar" data-bolum="alistirmalar">Alıştırmalar</a>
+    <a href="#/denemeler" data-bolum="denemeler">Denemeler</a>
+    <a href="#/hatalar" data-bolum="hatalar">Hatalar</a>
+    <a href="#/sozluk" data-bolum="sozluk">Sözlük</a>
+  </nav>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
