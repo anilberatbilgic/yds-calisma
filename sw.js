@@ -1,6 +1,6 @@
 // Service worker: uygulama kabuğunu önbelleğe alır, yeni sürümü "Güncelleme hazır" bandıyla bekletir.
 // Kod her değiştiğinde VERSION ve js/config.js içindeki APP_VERSION birlikte artırılır.
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const CACHE = `yds-${VERSION}`;
 const SHELL = [
   './',
@@ -41,8 +41,16 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  // HTTP önbelleğini atla: GitHub Pages dosyaları 10 dk önbellekte tutar, eski dosya önbelleğe girmesin.
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))));
+  // GitHub Pages dosyaları tarayıcıda ve CDN'de 10 dk önbellekte tutar. Sürüm ekli adres hiçbir önbellekte
+  // bulunmadığı için dosya taze gelir; böylece yeni sw.js'in yanına eski bir dosya girmez.
+  event.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await Promise.all(SHELL.map(async (u) => {
+      const res = await fetch(new Request(`${u}?v=${VERSION}`, { cache: 'reload' }));
+      if (!res.ok) throw new Error(`${u} indirilemedi (${res.status})`);
+      await c.put(u, res);
+    }));
+  })());
 });
 
 self.addEventListener('activate', (event) => {
